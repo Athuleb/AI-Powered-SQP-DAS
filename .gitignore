@@ -1,0 +1,41 @@
+# Secrets / local configuration (commit only the *.example files)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Uploaded documents (never commit evidence files) and local OCR models
+storage/
+backend/storage/
+backend/samples/
+
+# Python (backend)
+.venv-py314-old/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Expo (mobile)
+node_modules/
+.expo/
+dist/
+web-build/
+npm-debug.*
+yarn-error.*
+*.tsbuildinfo
+
+# Generated native projects (Expo prebuild)
+mobile/ios/
+mobile/android/
+
+# Logs
+*.log

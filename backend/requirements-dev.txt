@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27                  # required by FastAPI's TestClient
+xlwt>=1.3                    # builds legacy .xls fixtures for the document tests

@@ -1,0 +1,29 @@
+# Web framework
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9      # multipart uploads and the OAuth2 password form used by Swagger "Authorize"
+
+# Data
+pydantic>=2.8
+pydantic-settings>=2.4
+email-validator>=2.1
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+alembic>=1.13
+
+# Security
+PyJWT>=2.8
+bcrypt>=4.1
+
+# Document processing (Phase 3)
+PyMuPDF>=1.24                # PDF text extraction and page rendering
+pandas>=2.2                  # Excel / CSV tables
+openpyxl>=3.1                # .xlsx reader used by pandas
+xlrd>=2.0.1                  # legacy .xls reader (cell data only, never executes anything)
+python-docx>=1.1             # .docx paragraphs and tables
+Pillow>=10.3                 # image validation / metadata
+
+# OCR (Phase 3). PaddlePaddle publishes wheels up to Python 3.13 only, so on Python 3.14 these
+# are skipped and the API reports OCR as unavailable instead of failing to install.
+paddlepaddle>=3.2,<4; python_version < "3.14"
+paddleocr>=3.0; python_version < "3.14"

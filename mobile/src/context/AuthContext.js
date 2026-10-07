@@ -1,0 +1,109 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+import { config } from '../constants/config';
+import { SESSION_EXPIRED_MESSAGE, setUnauthorizedHandler } from '../services/api';
+import * as authService from '../services/authService';
+
+const AuthContext = createContext(null);
+
+/**
+ * Resolves with the persisted session, or `{ session: null }`. When the server
+ * cannot be reached a `notice` explains why the user is being asked to sign in.
+ */
+async function lookUpSession() {
+  try {
+    return { session: await authService.restoreSession(), notice: null };
+  } catch (error) {
+    return { session: null, notice: error.message };
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  // A message for the Login screen: "session expired" or "server unreachable".
+  const [sessionNotice, setSessionNotice] = useState(null);
+
+  const applySession = useCallback((session) => {
+    setUser(session?.user ?? null);
+    setToken(session?.token ?? null);
+  }, []);
+
+  /** Checks secure storage for a token and validates it with GET /auth/me. */
+  const restoreSession = useCallback(async () => {
+    const { session, notice } = await lookUpSession();
+    applySession(session);
+    if (notice) setSessionNotice(notice);
+  }, [applySession]);
+
+  // Splash stays visible for a short, fixed time while the session is restored.
+  useEffect(() => {
+    let active = true;
+    const minimumSplash = new Promise((resolve) => setTimeout(resolve, config.splashDurationMs));
+    Promise.all([lookUpSession(), minimumSplash]).then(([{ session, notice }]) => {
+      if (!active) return;
+      applySession(session);
+      if (notice) setSessionNotice(notice);
+      setIsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [applySession]);
+
+  const logout = useCallback(async () => {
+    await authService.logout();
+    applySession(null);
+    setSessionNotice(null);
+  }, [applySession]);
+
+  // The API layer reports a rejected session (expired token, deactivated user);
+  // clear it and let the navigator fall back to Login.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      authService.logout().finally(() => {
+        applySession(null);
+        setSessionNotice(SESSION_EXPIRED_MESSAGE);
+      });
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [applySession]);
+
+  const login = useCallback(
+    async (credentials) => {
+      const session = await authService.login(credentials);
+      setSessionNotice(null);
+      applySession(session);
+    },
+    [applySession],
+  );
+
+  /** Re-reads the user from the server (role / profile may have changed). */
+  const refreshUser = useCallback(async () => {
+    setUser(await authService.fetchCurrentUser());
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      isAuthenticated: Boolean(user && token),
+      isLoading,
+      sessionNotice,
+      login,
+      logout,
+      restoreSession,
+      refreshUser,
+    }),
+    [user, token, isLoading, sessionNotice, login, logout, restoreSession, refreshUser],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used inside <AuthProvider>');
+  return context;
+}
