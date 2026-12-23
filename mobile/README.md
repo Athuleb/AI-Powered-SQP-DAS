@@ -18,8 +18,9 @@ npm start                # Expo dev server: press `a` for Android, or scan the Q
 Other scripts: `npm run android`, `npm run ios`, `npm run lint`,
 `npm run lint:fix`, `npm run format`, `npm run format:check`. Restart with `npm start -- --clear` after editing `.env`.
 
-Sign in with a development account created by `python -m app.seed` (for example `manager@orionauto.example`,
-password `ChangeMe@123` unless `SEED_USER_PASSWORD` was changed). The list of accounts is in the root README.
+The app opens on Login when there is no valid session. Use **Create an account** to register.
+The prototype verification code is entered on that screen and checked by the API (default `34567`).
+See the root README for the first administrator and for removing old demo logins.
 
 ## Environment (`.env`, `EXPO_PUBLIC_*` only)
 

@@ -110,3 +110,30 @@ export function validateUser(values, { isEdit }) {
   }
   return errors;
 }
+
+export function validateRegistration(values) {
+  const errors = {};
+  if (isBlank(values.fullName)) errors.fullName = 'Full name is required.';
+  if (isBlank(values.email)) errors.email = 'Email is required.';
+  else if (!isValidEmail(values.email)) errors.email = 'Enter a valid email address.';
+
+  if (!values.password) errors.password = 'Password is required.';
+  else if (values.password.length < 8) errors.password = 'Use at least 8 characters.';
+  else if (!/[A-Za-z]/.test(values.password) || !/\d/.test(values.password)) {
+    errors.password = 'Include at least one letter and one number.';
+  }
+
+  if (!values.confirmPassword) errors.confirmPassword = 'Confirm your password.';
+  else if (values.password && values.confirmPassword !== values.password) {
+    errors.confirmPassword = 'Passwords do not match.';
+  }
+
+  if (!values.role) errors.role = 'Select a user type.';
+  if (values.role === 'SUPPLIER_USER' && !values.supplierId) {
+    errors.supplierId = 'Select the supplier this account belongs to.';
+  }
+  if (isBlank(values.verificationCode)) {
+    errors.verificationCode = 'Prototype verification code is required.';
+  }
+  return errors;
+}

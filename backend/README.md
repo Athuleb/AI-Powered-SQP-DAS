@@ -33,7 +33,10 @@ The PostgreSQL database must exist first: run `../database/setup.sh`.
 | `BCRYPT_ROUNDS` | `12` | bcrypt work factor (4–16). |
 | `ENVIRONMENT` | `development` | `production` additionally blocks the demo seed. |
 | `ALLOW_PUBLIC_REGISTRATION` | `true` | Set `false` to disable `POST /api/auth/register`. |
-| `SEED_USER_PASSWORD` | `ChangeMe@123` | Password of the **development** demo accounts. |
+| `ALLOW_PUBLIC_MANAGER_REGISTRATION` | `false` | Allow public Quality Manager registration. Admin stays closed. |
+| `PROTOTYPE_VERIFICATION_CODE` | `34567` | Fixed prototype code checked only on the server. Replace before a real deployment. |
+| `INITIAL_ADMIN_SECRET` | empty | Required by `python -m app.bootstrap_admin`. |
+| `SEED_USER_PASSWORD` | `ChangeMe@123` | No longer used to create accounts. |
 | `CORS_ORIGINS` | empty | Comma-separated origins for browser clients. Native apps do not need CORS. |
 | `APP_NAME` / `APP_VERSION` | see `.env.example` | Shown in `/docs` and `/api/health` |
 | `DEBUG` | `false` | Verbose **server-side** logging only. It never changes what clients see. |
@@ -123,13 +126,14 @@ to `phase1_*` together with their indexes and sequences; `downgrade` renames the
 ## Seed data (development only)
 
 ```bash
-python -m app.seed            # only when there are no users yet
-python -m app.seed --reset    # wipe users, suppliers and issues first, then reload
+python -m app.seed                         # suppliers; issues only after an internal user exists
+python -m app.reset_demo_users --confirm   # delete the old demo logins; keep suppliers, issues, documents
+python -m app.bootstrap_admin --email … --full-name … --password … --secret …
 ```
 
-Creates 7 users (one per role plus two supplier users), 8 suppliers (`SUP-007` inactive, `SUP-008` suspended)
-and 13 issues across all severities and statuses. All accounts use `SEED_USER_PASSWORD`; the command prints
-them and warns while the default password is in use. It refuses to run when `ENVIRONMENT=production`.
+`app.seed` does not create user accounts and refuses `--reset` (that flag used to wipe tables).
+`reset_demo_users` and `bootstrap_admin` refuse to run when `ENVIRONMENT=production`.
+Sample suppliers include inactive `SUP-007` and suspended `SUP-008`, which are not offered at registration.
 
 ## Tests
 

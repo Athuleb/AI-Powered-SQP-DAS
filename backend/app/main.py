@@ -41,8 +41,8 @@ app = FastAPI(
     description=(
         "REST API for the AI-Powered Supplier Quality Response and Document Automation System.\n\n"
         "**Authenticate:** call `POST /api/auth/login`, or press **Authorize** and sign in with your "
-        "e-mail as the username. All endpoints except `/api/health`, `/api/auth/login` and "
-        "`/api/auth/register` require a Bearer token."
+        "e-mail as the username. All endpoints except `/api/health`, `/api/auth/login`, "
+        "`/api/auth/register` and `/api/auth/registration-options` require a Bearer token."
     ),
     # Never pass debug=True: Starlette would then return full Python tracebacks to clients.
     lifespan=lifespan,

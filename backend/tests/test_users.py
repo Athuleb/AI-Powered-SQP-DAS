@@ -98,13 +98,13 @@ def test_update_rejects_duplicate_email_and_null_required_fields(client, db):
 
 def test_unlinked_supplier_user_can_still_be_edited_but_not_made_supplier_user_without_link(client, db):
     admin = make_user(db, Role.ADMIN)
-    registered = client.post("/api/auth/register", json={"fullName": "Reg", "email": "reg@test.example", "password": "password123"}).json()
+    registered = make_user(db, Role.SUPPLIER_USER, full_name="Reg", email="reg@test.example")
     headers = auth(admin)
-    assert client.put(f"/api/users/{registered['id']}", json={"phone": "1"}, headers=headers).status_code == 200
+    assert client.put(f"/api/users/{registered.id}", json={"phone": "1"}, headers=headers).status_code == 200
     supplier = make_supplier(db)
-    linked = client.put(f"/api/users/{registered['id']}", json={"supplierId": supplier.id}, headers=headers)
+    linked = client.put(f"/api/users/{registered.id}", json={"supplierId": supplier.id}, headers=headers)
     assert linked.status_code == 200 and linked.json()["supplierId"] == supplier.id
-    promoted = client.put(f"/api/users/{registered['id']}", json={"role": "QUALITY_ENGINEER"}, headers=headers)
+    promoted = client.put(f"/api/users/{registered.id}", json={"role": "QUALITY_ENGINEER"}, headers=headers)
     assert promoted.status_code == 200 and promoted.json()["supplierId"] is None  # stale link dropped
 
 

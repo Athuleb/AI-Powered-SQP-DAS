@@ -102,8 +102,8 @@ class QualityIssueOut(CamelModel):
     due_date: date | None = None
     assigned_engineer_id: int | None = None
     assigned_engineer_name: str | None = None
-    created_by_id: int
-    created_by_name: str
+    created_by_id: int | None = None
+    created_by_name: str | None = None
     updated_by_id: int | None = None
     updated_by_name: str | None = None
     created_at: datetime

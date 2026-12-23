@@ -9,7 +9,18 @@ from app.models.enums import Role
 from app.models.user import User
 from tests.factories import PASSWORD, auth, make_user
 
-REGISTER = {"fullName": "Test User", "email": "new.user@test.example", "password": "password123"}
+
+def registration(**overrides):
+    body = {
+        "fullName": "Test User",
+        "email": "new.user@test.example",
+        "password": "password123",
+        "confirmPassword": "password123",
+        "role": "QUALITY_ENGINEER",
+        "verificationCode": settings.PROTOTYPE_VERIFICATION_CODE,
+    }
+    body.update(overrides)
+    return body
 
 
 def login(client, email, password=PASSWORD):
@@ -19,12 +30,12 @@ def login(client, email, password=PASSWORD):
 # --- registration ----------------------------------------------------------------
 
 
-def test_register_creates_least_privileged_account_without_leaking_hash(client, db):
-    response = client.post("/api/auth/register", json=REGISTER)
+def test_register_creates_engineer_without_leaking_hash(client, db):
+    response = client.post("/api/auth/register", json=registration())
     assert response.status_code == 201
     body = response.json()
     assert body["email"] == "new.user@test.example"
-    assert body["role"] == "SUPPLIER_USER" and body["supplierId"] is None
+    assert body["role"] == "QUALITY_ENGINEER" and body["supplierId"] is None
     assert "password" not in body and "passwordHash" not in body and "password_hash" not in body
 
     stored = db.scalars(select(User).where(User.email == "new.user@test.example")).one()
@@ -32,46 +43,59 @@ def test_register_creates_least_privileged_account_without_leaking_hash(client, 
     assert stored.password_hash.startswith("$2")  # bcrypt
 
 
-def test_registered_user_can_log_in_but_sees_no_business_data(client):
-    client.post("/api/auth/register", json=REGISTER)
-    token = login(client, REGISTER["email"], REGISTER["password"]).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    assert client.get("/api/suppliers", headers=headers).json() == []
-    assert client.get("/api/quality-issues", headers=headers).json()["total"] == 0
+def test_registered_engineer_can_log_in_but_cannot_administer_users(client):
+    client.post("/api/auth/register", json=registration())
+    logged_in = login(client, "new.user@test.example", "password123")
+    assert logged_in.status_code == 200
+    assert logged_in.json()["user"]["role"] == "QUALITY_ENGINEER"
+    headers = {"Authorization": f"Bearer {logged_in.json()['access_token']}"}
+    assert client.get("/api/suppliers", headers=headers).status_code == 200
     assert client.get("/api/users", headers=headers).status_code == 403
 
 
-def test_register_cannot_self_assign_privileged_roles(client, db):
-    for role in ("ADMIN", "QUALITY_MANAGER", "QUALITY_ENGINEER"):
-        response = client.post("/api/auth/register", json={**REGISTER, "role": role})
+def test_register_cannot_self_assign_admin_or_manager(client, db):
+    for role in ("ADMIN", "QUALITY_MANAGER"):
+        response = client.post(
+            "/api/auth/register",
+            json=registration(role=role, email=f"{role.lower()}@test.example"),
+        )
         assert response.status_code == 403, role
     assert db.scalars(select(User)).first() is None  # nothing was created
 
 
-def test_register_snake_case_body_with_admin_role_is_rejected(client):
-    payload = {"full_name": "Test User", "email": "evil@test.example", "password": "password123", "role": "ADMIN"}
+def test_register_snake_case_body_with_admin_role_is_rejected(client, db):
+    payload = {
+        "full_name": "Test User",
+        "email": "evil@test.example",
+        "password": "password123",
+        "confirm_password": "password123",
+        "role": "ADMIN",
+        "verification_code": settings.PROTOTYPE_VERIFICATION_CODE,
+    }
     assert client.post("/api/auth/register", json=payload).status_code == 403
+    assert db.scalars(select(User)).first() is None
 
 
 def test_register_duplicate_email_is_conflict_case_insensitive(client):
-    assert client.post("/api/auth/register", json=REGISTER).status_code == 201
-    again = client.post("/api/auth/register", json={**REGISTER, "email": "NEW.User@Test.example"})
+    assert client.post("/api/auth/register", json=registration()).status_code == 201
+    again = client.post("/api/auth/register", json=registration(email="NEW.User@Test.example"))
     assert again.status_code == 409
 
 
 def test_register_validates_input(client):
-    assert client.post("/api/auth/register", json={**REGISTER, "email": "not-an-email"}).status_code == 422
-    assert client.post("/api/auth/register", json={**REGISTER, "password": "short1"}).status_code == 422
-    assert client.post("/api/auth/register", json={**REGISTER, "password": "onlyletters"}).status_code == 422
-    assert client.post("/api/auth/register", json={**REGISTER, "password": "a1" * 40}).status_code == 422  # > 72 bytes
-    assert client.post("/api/auth/register", json={**REGISTER, "fullName": "   "}).status_code == 422
-    body = client.post("/api/auth/register", json={**REGISTER, "password": "short1"}).json()
+    assert client.post("/api/auth/register", json=registration(email="not-an-email")).status_code == 422
+    assert client.post("/api/auth/register", json=registration(password="short1")).status_code == 422
+    assert client.post("/api/auth/register", json=registration(password="onlyletters")).status_code == 422
+    assert client.post("/api/auth/register", json=registration(password="a1" * 40)).status_code == 422  # > 72 bytes
+    assert client.post("/api/auth/register", json=registration(fullName="   ")).status_code == 422
+    assert client.post("/api/auth/register", json={}).status_code == 422
+    body = client.post("/api/auth/register", json=registration(password="short1")).json()
     assert "at least 8" in body["detail"] and body["errors"][0]["field"] == "password"
 
 
 def test_register_can_be_disabled(client, monkeypatch):
     monkeypatch.setattr(settings, "ALLOW_PUBLIC_REGISTRATION", False)
-    assert client.post("/api/auth/register", json=REGISTER).status_code == 403
+    assert client.post("/api/auth/register", json=registration()).status_code == 403
 
 
 # --- login -----------------------------------------------------------------------

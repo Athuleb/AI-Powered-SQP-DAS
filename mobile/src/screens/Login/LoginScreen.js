@@ -1,22 +1,21 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppButton from '../../components/AppButton';
 import AppInput from '../../components/AppInput';
 import AppText from '../../components/AppText';
+import AuthScaffold, { authFormStyle } from '../../components/AuthScaffold';
 import BackendStatus from '../../components/BackendStatus';
 import NoticeBanner from '../../components/NoticeBanner';
 import { colors } from '../../constants/colors';
-import { radius, sizes, spacing } from '../../constants/layout';
+import { spacing } from '../../constants/layout';
+import { ROUTES } from '../../constants/routes';
 import { useAuth } from '../../context/AuthContext';
 import { useBackendStatus } from '../../hooks/useBackendStatus';
 import { showComingSoon } from '../../utils/comingSoon';
 import { validateLogin } from '../../utils/validators';
 
-export default function LoginScreen() {
-  const insets = useSafeAreaInsets();
+export default function LoginScreen({ navigation, route }) {
   const { login, sessionNotice } = useAuth();
   const backend = useBackendStatus();
   const passwordRef = useRef(null);
@@ -26,6 +25,7 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
+  const justRegistered = Boolean(route.params?.registered);
 
   const handleLogin = async () => {
     const validation = validateLogin({ email, password });
@@ -34,8 +34,10 @@ export default function LoginScreen() {
     if (Object.keys(validation).length > 0) return;
 
     setLoading(true);
+    if (justRegistered) navigation.setParams({ registered: undefined });
     try {
       await login({ email: email.trim(), password });
+      setPassword('');
       // On success the navigator swaps to the main app, which unmounts this screen.
     } catch (error) {
       setSubmitError(error.message || 'Unable to sign in. Please try again.');
@@ -44,139 +46,109 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior="padding">
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <AuthScaffold>
+      <View style={authFormStyle}>
+      <AppText variant="h2" style={styles.heading}>
+        Sign in
+      </AppText>
+
+      <AppInput
+        label="Email"
+        icon="email-outline"
+        value={email}
+        onChangeText={setEmail}
+        error={errors.email}
+        placeholder="name@company.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        autoCorrect={false}
+        returnKeyType="next"
+        textContentType="username"
+        blurOnSubmit={false}
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <AppInput
+        label="Password"
+        icon="lock-outline"
+        value={password}
+        onChangeText={setPassword}
+        error={errors.password}
+        placeholder="Enter your password"
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="password"
+        textContentType="password"
+        returnKeyType="done"
+        inputRef={passwordRef}
+        onSubmitEditing={handleLogin}
+      />
+
+      {justRegistered && !submitError ? (
+        <NoticeBanner
+          tone="success"
+          icon="check-circle-outline"
+          message="Account created. Sign in with the email and password you just chose."
+          style={styles.submitError}
+        />
+      ) : null}
+      {sessionNotice && !submitError ? (
+        <NoticeBanner
+          tone="warning"
+          icon="information-outline"
+          message={sessionNotice}
+          style={styles.submitError}
+        />
+      ) : null}
+      {submitError ? (
+        <NoticeBanner
+          tone="error"
+          icon="alert-circle-outline"
+          message={submitError}
+          style={styles.submitError}
+        />
+      ) : null}
+
+      <AppButton title="Login" onPress={handleLogin} loading={loading} disabled={loading} />
+
+      <Pressable
+        onPress={() =>
+          showComingSoon(
+            'Password reset',
+            null,
+            'Please contact your administrator to reset your password.',
+          )
+        }
+        hitSlop={8}
+        accessibilityRole="button"
+        style={styles.link}
       >
-        <View style={[styles.hero, { paddingTop: insets.top + spacing.xxl }]}>
-          <View style={styles.logo}>
-            <MaterialCommunityIcons name="shield-check" size={36} color={colors.primary} />
-          </View>
-          <AppText variant="h1" color={colors.textOnPrimary} style={styles.title}>
-            AI-Powered Supplier Quality
-          </AppText>
-          <AppText variant="body" color={colors.textOnPrimaryMuted} style={styles.subtitle}>
-            Response & Document Automation
-          </AppText>
-        </View>
+        <AppText variant="bodyStrong" color={colors.primary}>
+          Forgot Password?
+        </AppText>
+      </Pressable>
 
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]}>
-          <View style={styles.form}>
-            <AppText variant="h2" style={styles.heading}>
-              Sign in
-            </AppText>
+      <Pressable
+        onPress={() => navigation.navigate(ROUTES.REGISTER)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Create an account"
+        style={styles.link}
+      >
+        <AppText variant="bodyStrong" color={colors.primary}>
+          Create an account
+        </AppText>
+      </Pressable>
 
-            <AppInput
-              label="Email"
-              icon="email-outline"
-              value={email}
-              onChangeText={setEmail}
-              error={errors.email}
-              placeholder="name@company.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              returnKeyType="next"
-              onSubmitEditing={() => passwordRef.current?.focus()}
-              blurOnSubmit={false}
-            />
-            <AppInput
-              label="Password"
-              icon="lock-outline"
-              value={password}
-              onChangeText={setPassword}
-              error={errors.password}
-              placeholder="Enter your password"
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="password"
-              returnKeyType="done"
-              inputRef={passwordRef}
-              onSubmitEditing={handleLogin}
-            />
-
-            {sessionNotice && !submitError ? (
-              <NoticeBanner
-                tone="warning"
-                icon="information-outline"
-                message={sessionNotice}
-                style={styles.submitError}
-              />
-            ) : null}
-            {submitError ? (
-              <NoticeBanner
-                tone="error"
-                icon="alert-circle-outline"
-                message={submitError}
-                style={styles.submitError}
-              />
-            ) : null}
-
-            <AppButton title="Login" onPress={handleLogin} loading={loading} />
-
-            <Pressable
-              onPress={() =>
-                showComingSoon(
-                  'Password reset',
-                  null,
-                  'Please contact your administrator to reset your password.',
-                )
-              }
-              hitSlop={8}
-              accessibilityRole="button"
-              style={styles.forgot}
-            >
-              <AppText variant="bodyStrong" color={colors.primary}>
-                Forgot Password?
-              </AppText>
-            </Pressable>
-
-            <AppText variant="caption" color={colors.textMuted} style={styles.accountHint}>
-              Accounts are created by your administrator.
-            </AppText>
-          </View>
-
-          <BackendStatus monitor={backend} variant="inline" style={styles.status} />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <BackendStatus monitor={backend} variant="inline" style={styles.status} />
+      </View>
+    </AuthScaffold>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primary },
-  scroll: { flexGrow: 1 },
-  hero: {
-    alignItems: 'center',
-    paddingBottom: spacing.xxl + spacing.lg,
-    paddingHorizontal: spacing.xl,
-  },
-  logo: {
-    width: 68,
-    height: 68,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-  },
-  title: { textAlign: 'center' },
-  subtitle: { textAlign: 'center', marginTop: spacing.xs },
-  sheet: {
-    flexGrow: 1,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg + 6,
-    borderTopRightRadius: radius.lg + 6,
-    paddingTop: spacing.xl,
-    paddingHorizontal: spacing.xl,
-  },
-  form: { width: '100%', maxWidth: sizes.maxContentWidth, alignSelf: 'center' },
   heading: { marginBottom: spacing.lg },
   submitError: { marginBottom: spacing.lg },
-  forgot: { alignSelf: 'center', marginTop: spacing.lg, paddingVertical: spacing.xs },
-  accountHint: { textAlign: 'center', marginTop: spacing.md },
+  link: { alignSelf: 'center', marginTop: spacing.lg, paddingVertical: spacing.xs },
   status: { marginTop: spacing.lg },
 });

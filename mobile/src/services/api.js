@@ -184,6 +184,8 @@ export async function apiPatch(path, body, { expect = 'object' } = {}) {
 export const endpoints = {
   health: '/health',
   login: '/auth/login',
+  register: '/auth/register',
+  registrationOptions: '/auth/registration-options',
   me: '/auth/me',
   dashboard: '/dashboard',
   suppliers: '/suppliers',

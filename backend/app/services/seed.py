@@ -1,17 +1,16 @@
-"""DEVELOPMENT sample data: users, suppliers and quality issues.
+"""DEVELOPMENT sample suppliers and quality issues.
 
 Everything here is fictional demo content. It is only ever loaded by the
 explicit command `python -m app.seed`, never automatically, and the command
-refuses to run when ENVIRONMENT=production.
+refuses to run when ENVIRONMENT=production. It does not create user accounts.
 """
 
 from datetime import date, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.security import hash_password
 from app.models.enums import IssueSeverity, IssueStatus, Role, SupplierStatus
 from app.models.quality_issue import QualityIssue
 from app.models.supplier import Supplier
@@ -20,6 +19,8 @@ from app.services.quality_issue_service import next_issue_number
 
 COMPANY = "Orion Auto Components Pvt Ltd"
 
+# Former development login accounts. `python -m app.seed` does not create these.
+# `python -m app.reset_demo_users --confirm` deletes exactly these emails.
 # email, full name, role, company, phone, supplier code (supplier users only)
 USERS = [
     ("admin@orionauto.example", "Arjun Mehta", Role.ADMIN, COMPANY, "+91 484 555 0001", None),
@@ -83,70 +84,80 @@ ISSUES = [
      "Washer inner diameter is 13 mm; BOM revision C calls for 12.5 mm. Not yet assigned.", S.MEDIUM, T.OPEN, 0, 14, None, 300, 300),
 ]
 
+# Emails of the old development login accounts. Used only to delete them.
+DEMO_USER_EMAILS = frozenset(email for email, *_rest in USERS)
+
+
 class SeedError(Exception):
     pass
 
 
-def reset_tables(db: Session) -> None:
-    """Remove all rows from the three core tables (development only)."""
-    db.execute(text("TRUNCATE quality_issues, users, suppliers RESTART IDENTITY CASCADE"))
-    db.execute(text("ALTER SEQUENCE issue_number_seq RESTART WITH 1"))
-    db.commit()
+def _issue_creator(db: Session) -> User | None:
+    """An internal user who can be recorded as the creator of sample issues."""
+    internal = (Role.ADMIN.value, Role.QUALITY_MANAGER.value, Role.QUALITY_ENGINEER.value)
+    return db.scalars(select(User).where(User.role.in_(internal)).order_by(User.id)).first()
 
 
 def seed_demo_data(db: Session, *, reset: bool = False) -> dict[str, int]:
+    """Insert sample suppliers and, when an internal user already exists, sample issues.
+
+    This never creates user accounts. ``reset=True`` is rejected so the command
+    cannot truncate suppliers, issues or documents.
+    """
     if settings.is_production:
         raise SeedError("Refusing to load demo data when ENVIRONMENT=production.")
-
     if reset:
-        reset_tables(db)
-    elif db.scalars(select(User).limit(1)).first() is not None:
         raise SeedError(
-            "The database already contains users. Run `python -m app.seed --reset` "
-            "to wipe the core tables and load the demo data again."
+            "Refusing to wipe tables. Remove development demo accounts with "
+            "`python -m app.reset_demo_users --confirm`. That command keeps suppliers, "
+            "quality issues and documents."
         )
 
-    # One bcrypt hash is reused for every demo account (the salt is per hash, not per user).
-    password_hash = hash_password(settings.SEED_USER_PASSWORD)
-
-    suppliers: dict[str, Supplier] = {}
+    existing = {supplier.supplier_code: supplier for supplier in db.scalars(select(Supplier)).all()}
+    created_suppliers = 0
     for code, name, company, contact, email, phone, address, city, state, rating, status in SUPPLIERS:
-        suppliers[code] = Supplier(
+        if code in existing:
+            continue
+        supplier = Supplier(
             supplier_code=code, name=name, company_name=company, contact_person=contact,
             email=email, phone=phone, address=address, city=city, state=state, country="India",
             quality_rating=rating, status=status.value,
         )
-    db.add_all(suppliers.values())
-    db.flush()
+        db.add(supplier)
+        existing[code] = supplier
+        created_suppliers += 1
+    if created_suppliers:
+        db.flush()
 
-    users: dict[str, User] = {}
-    for email, full_name, role, company, phone, supplier_code in USERS:
-        users[email] = User(
-            email=email, full_name=full_name, role=role.value, company_name=company, phone=phone,
-            password_hash=password_hash, is_active=True,
-            supplier_id=suppliers[supplier_code].id if supplier_code else None,
-        )
-    db.add_all(users.values())
-    db.flush()
-
-    manager = users["manager@orionauto.example"]
-    for (supplier_code, title, part_no, part_name, drawing, material, defect, description,
-         severity, status, days_ago, due_days, engineer_email, inspected, affected) in ISSUES:
-        reported = date.today() - timedelta(days=days_ago)
-        engineer = users[engineer_email] if engineer_email else None
-        db.add(
-            QualityIssue(
-                issue_number=next_issue_number(db),
-                supplier_id=suppliers[supplier_code].id,
-                title=title, description=description, part_number=part_no, part_name=part_name,
-                drawing_number=drawing, material=material, defect_type=defect,
-                quantity_inspected=inspected, quantity_affected=affected,
-                severity=severity.value, status=status.value,
-                reported_date=reported, due_date=reported + timedelta(days=due_days),
-                assigned_engineer_id=engineer.id if engineer else None,
-                created_by_id=(engineer or manager).id,
+    has_issues = db.scalars(select(QualityIssue.id).limit(1)).first() is not None
+    creator = _issue_creator(db)
+    created_issues = 0
+    if not has_issues and creator is not None:
+        for (supplier_code, title, part_no, part_name, drawing, material, defect, description,
+             severity, status, days_ago, due_days, _engineer_email, inspected, affected) in ISSUES:
+            supplier = existing.get(supplier_code)
+            if supplier is None:
+                continue
+            reported = date.today() - timedelta(days=days_ago)
+            db.add(
+                QualityIssue(
+                    issue_number=next_issue_number(db),
+                    supplier_id=supplier.id,
+                    title=title, description=description, part_number=part_no, part_name=part_name,
+                    drawing_number=drawing, material=material, defect_type=defect,
+                    quantity_inspected=inspected, quantity_affected=affected,
+                    severity=severity.value, status=status.value,
+                    reported_date=reported, due_date=reported + timedelta(days=due_days),
+                    assigned_engineer_id=None,
+                    created_by_id=creator.id,
+                )
             )
-        )
-        db.flush()  # keep ids / sequence values in the order the issues are listed
+            db.flush()
+            created_issues += 1
     db.commit()
-    return {"users": len(users), "suppliers": len(suppliers), "quality_issues": len(ISSUES)}
+    return {
+        "users": 0,
+        "suppliers": created_suppliers,
+        "quality_issues": created_issues,
+        "issues_pending_user": int(not has_issues and creator is None),
+    }

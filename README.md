@@ -90,7 +90,7 @@ Create the tables, load the development sample data and run the API:
 
 ```bash
 alembic upgrade head                     # create / update the schema
-python -m app.seed                       # development sample data (7 users, 8 suppliers, 13 issues)
+python -m app.seed                       # sample suppliers; issues once an internal user exists
 uvicorn app.main:app --reload --host 0.0.0.0
 ```
 
@@ -102,22 +102,34 @@ Then check:
 
 `--host 0.0.0.0` lets a physical phone on your Wi-Fi reach the API. For emulator-only use you can omit it.
 
-#### Development accounts
+#### Accounts
 
-`python -m app.seed` creates these accounts. **All share the password `ChangeMe@123`** (override with
-`SEED_USER_PASSWORD` in `backend/.env`).
+The app opens on **Login**. **Create an account** registers a Quality Engineer, or a Supplier User
+linked to an active supplier. The prototype verification code defaults to `34567` (`PROTOTYPE_VERIFICATION_CODE`).
+It is checked only by the API. It is not an email or SMS code, and it must be replaced before any real deployment.
+Production refuses public registration while the value is still `34567`.
 
-| Email | Role |
-| --- | --- |
-| `admin@orionauto.example` | `ADMIN` |
-| `manager@orionauto.example` | `QUALITY_MANAGER` |
-| `priya.nair@orionauto.example`, `rahul.menon@…`, `anita.thomas@…` | `QUALITY_ENGINEER` |
-| `suresh.varma@abcmfg.example` | `SUPPLIER_USER` (ABC Manufacturing) |
-| `karthik.rajan@southernforge.example` | `SUPPLIER_USER` (Southern Forge & Alloys) |
+Quality Manager registration stays closed unless `ALLOW_PUBLIC_MANAGER_REGISTRATION=true`. Admin registration
+is never public. Create the first administrator only when none exists:
 
-> **Security: these are development accounts with a publicly documented password.** Change
-> `SEED_USER_PASSWORD`, or delete the demo users, before the system holds any real data. The seed
-> command refuses to run when `ENVIRONMENT=production`.
+```bash
+# in backend/.env: INITIAL_ADMIN_SECRET=<output of openssl rand -hex 16>
+python -m app.bootstrap_admin \
+  --email you@college.example \
+  --full-name "Your Name" \
+  --password "a password with letters and a number" \
+  --secret "$INITIAL_ADMIN_SECRET"
+```
+
+Old development logins (`admin@orionauto.example` and the six other seed emails) are removed, without
+deleting suppliers, issues or documents, by:
+
+```bash
+python -m app.reset_demo_users --confirm
+```
+
+That command refuses to run when `ENVIRONMENT=production` and does nothing without `--confirm`.
+`python -m app.seed` does not create those accounts again.
 
 ### 3. Mobile app
 
@@ -192,7 +204,7 @@ database is never touched.
 - No password reset or change-password flow; an admin sets passwords.
 - Primary keys are integers (not UUIDs); an issue's supplier cannot be changed after creation.
 - Dates in forms are typed as `YYYY-MM-DD` (no date picker yet).
-- The demo accounts share one documented password (development only).
+- Public registration uses a fixed prototype verification code (`34567` by default). Replace it before any real deployment. Logout only forgets the token on the device.
 
 ## Documentation
 
@@ -210,7 +222,7 @@ database is never touched.
 | `SECRET_KEY` error mentioning `replace_with` | You left the placeholder; run `openssl rand -hex 32` and paste the result. |
 | `relation "users" does not exist` | Run `alembic upgrade head` in `backend/`. |
 | App shows *Unable to connect to server* on a phone | Start uvicorn with `--host 0.0.0.0`, keep phone and computer on the same Wi-Fi, allow Python through the firewall, or set `EXPO_PUBLIC_API_URL`. |
-| Login says *Incorrect email or password* | Run `python -m app.seed`; use `ChangeMe@123` (or your `SEED_USER_PASSWORD`). |
+| Login says *Incorrect email or password* | Register from the app, or create the first admin with `python -m app.bootstrap_admin`. Demo seed emails no longer sign in. |
 | `/api/health` returns `"status":"degraded"` | The API is up but PostgreSQL is not reachable — check the server is running and `DATABASE_URL`. |
 | Emulator cannot reach the API | The emulator's `localhost` is itself; the app uses `10.0.2.2` automatically, or set `EXPO_PUBLIC_API_URL`. |
 | Env change not picked up | Restart Expo with `npm start -- --clear`. |

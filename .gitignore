@@ -9,9 +9,10 @@
 .vscode/
 *.swp
 
-# Uploaded documents (never commit evidence files) and local OCR models
-storage/
-backend/storage/
+# Uploaded documents (never commit evidence files). Anchored to the repository root so the
+# source package backend/app/services/storage/ is NOT ignored.
+/storage/
+/backend/storage/
 backend/samples/
 
 # Python (backend)

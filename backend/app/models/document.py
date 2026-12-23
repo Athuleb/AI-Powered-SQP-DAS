@@ -53,7 +53,11 @@ class Document(Base):
 
     supplier_id: Mapped[int | None] = mapped_column(ForeignKey("suppliers.id"), index=True)
     quality_issue_id: Mapped[int | None] = mapped_column(ForeignKey("quality_issues.id"), index=True)
-    uploaded_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # Nullable so a development reset can remove a demo user without deleting the file.
+    uploaded_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_documents_uploaded_by_id_users"),
+        index=True,
+    )
 
     status: Mapped[str] = mapped_column(String(10), default=DocumentStatus.ACTIVE.value, index=True)
     processing_status: Mapped[str] = mapped_column(
@@ -79,7 +83,7 @@ class Document(Base):
 
     supplier: Mapped["Supplier | None"] = relationship()  # noqa: F821
     quality_issue: Mapped["QualityIssue | None"] = relationship()  # noqa: F821
-    uploaded_by: Mapped["User"] = relationship()  # noqa: F821
+    uploaded_by: Mapped["User | None"] = relationship()  # noqa: F821
     extraction: Mapped["DocumentExtraction | None"] = relationship(
         back_populates="document", uselist=False, cascade="all, delete-orphan", passive_deletes=True
     )
@@ -98,8 +102,8 @@ class Document(Base):
         return self.quality_issue.issue_number if self.quality_issue else None
 
     @property
-    def uploaded_by_name(self) -> str:
-        return self.uploaded_by.full_name
+    def uploaded_by_name(self) -> str | None:
+        return self.uploaded_by.full_name if self.uploaded_by else None
 
     # Summary of the extraction; the (large) text itself is only loaded by the extraction endpoint.
     @property

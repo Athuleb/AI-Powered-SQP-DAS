@@ -24,7 +24,8 @@ token; after expiry the client signs in again.
 | Method | Path | Admin | Quality Manager | Quality Engineer | Supplier User | Notes |
 | --- | --- | :-: | :-: | :-: | :-: | --- |
 | GET | `/api/health` | public | | | | API + database status |
-| POST | `/api/auth/register` | public | | | | Always creates an unlinked `SUPPLIER_USER` |
+| GET | `/api/auth/registration-options` | public | | | | Roles and active suppliers. Does not return the verification code |
+| POST | `/api/auth/register` | public | | | | Engineer, or supplier user linked to an active supplier. Admin is rejected |
 | POST | `/api/auth/login` | public | | | | JSON body → token |
 | POST | `/api/auth/token` | public | | | | Form-encoded variant used by Swagger's Authorize |
 | GET | `/api/auth/me` | ● | ● | ● | ● | The current user |
@@ -52,19 +53,30 @@ Records a caller may not see return **404** (not 403) so ids cannot be probed.
 ### `POST /api/auth/register`
 
 ```json
-{ "fullName": "Jane Doe", "email": "jane@example.com", "password": "Passw0rdOK", "companyName": "Acme", "phone": "+91 …" }
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "Passw0rdOK",
+  "confirmPassword": "Passw0rdOK",
+  "role": "QUALITY_ENGINEER",
+  "verificationCode": "34567"
+}
 ```
 
-→ `201` `User`. The account is an active `SUPPLIER_USER` **with no supplier**, so it can see no business data
-until an administrator links or re-roles it. Sending a `role` other than `SUPPLIER_USER` returns `403`.
+→ `201` `User`. `role` may be `QUALITY_ENGINEER`, or `SUPPLIER_USER` with `supplierId` of an **active**
+supplier. `QUALITY_MANAGER` is accepted only when `ALLOW_PUBLIC_MANAGER_REGISTRATION=true`; otherwise `403`.
+`ADMIN` is always `403`. The verification code is the server setting `PROTOTYPE_VERIFICATION_CODE`
+(development default `34567`). A wrong code is `422` and the expected value is not returned by any endpoint.
 Disabled entirely (`403`) when `ALLOW_PUBLIC_REGISTRATION=false`. Duplicate e-mail → `409`.
 
-Passwords: 8+ characters, at most 72 bytes, at least one letter and one digit.
+`GET /api/auth/registration-options` lists the roles and active suppliers the form may offer.
+
+Passwords: 8+ characters, at most 72 bytes, at least one letter and one digit. `confirmPassword` must match.
 
 ### `POST /api/auth/login`
 
 ```json
-{ "email": "manager@orionauto.example", "password": "ChangeMe@123" }
+{ "email": "jane@example.com", "password": "Passw0rdOK" }
 ```
 
 → `200`

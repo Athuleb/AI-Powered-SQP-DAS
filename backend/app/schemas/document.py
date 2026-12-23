@@ -33,8 +33,8 @@ class DocumentOut(CamelModel):
     supplier_code: str | None = None
     quality_issue_id: int | None = None
     issue_number: str | None = None
-    uploaded_by_id: int
-    uploaded_by_name: str
+    uploaded_by_id: int | None = None
+    uploaded_by_name: str | None = None
     status: DocumentStatus
     processing_status: ProcessingStatus
     processing_error: str | None = None

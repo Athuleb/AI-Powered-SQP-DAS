@@ -4,6 +4,16 @@
 import { ApiError, apiGet, apiPost, endpoints, ERROR_TYPES, setAuthToken } from './api';
 import { clearToken, loadToken, saveToken } from './tokenStorage';
 
+/** Public registration. Does not store a token; the user signs in afterwards. */
+export function register(payload) {
+  return apiPost(endpoints.register, payload);
+}
+
+/** Roles and suppliers the registration form may offer. Never includes the verification code. */
+export function fetchRegistrationOptions() {
+  return apiGet(endpoints.registrationOptions);
+}
+
 /** Signs in and persists the token. Resolves with `{ user, token }`. */
 export async function login({ email, password }) {
   const data = await apiPost(endpoints.login, { email, password });

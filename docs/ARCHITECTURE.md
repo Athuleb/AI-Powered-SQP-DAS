@@ -63,8 +63,7 @@ Design decisions:
 - **Role and `is_active` are read from the database on every request**, not trusted from the token, so changes
   apply immediately and a deactivated user's token stops working.
 - **Hidden means 404.** A record the caller may not see is reported as not found, not forbidden.
-- **No privilege escalation.** Public registration can only create an unlinked `SUPPLIER_USER`; roles are
-  assigned by admins. Admins cannot deactivate or re-role themselves.
+- **No privilege escalation.** Public registration can create a Quality Engineer, or a Supplier User linked to an active supplier. Quality Manager requires `ALLOW_PUBLIC_MANAGER_REGISTRATION`. Admin is never public; the first administrator is created with `python -m app.bootstrap_admin`. Other roles are assigned by admins. Admins cannot deactivate or re-role themselves.
 - **Environment-only configuration.** `DATABASE_URL` and `SECRET_KEY` have no defaults; a weak or placeholder
   secret stops start-up. No credentials in source.
 - **Resilient start-up.** If PostgreSQL is down the API still starts and `/api/health` reports `degraded`;

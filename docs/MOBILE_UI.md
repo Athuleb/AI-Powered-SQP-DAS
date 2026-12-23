@@ -24,7 +24,8 @@ and the back button cannot return to the app afterwards.
 | Screen | Data | What it shows |
 | --- | --- | --- |
 | Splash | – | Logo and a loading indicator while the stored session is checked (minimum display time, no flash) |
-| Login | real | Email + password with validation, server errors, "session expired" banner, Backend Status. No self-registration: accounts are created by an administrator |
+| Login | real | Email + password with validation, show/hide password, server errors, "session expired" banner, Backend Status, and a link to Registration |
+| Registration | real | Name, email, password, confirmation, user type, supplier when required, prototype verification code. Returns to Login |
 | Home (Dashboard) | real | Greeting, 7 stat cards (suppliers, active suppliers, open, under review, critical, pending actions, closed) that open the Suppliers list or the matching filtered Issues list, recent issues, role-gated quick actions, Backend Status |
 | Issues | real | Search, severity + status filters, server-side pagination, pull-to-refresh, "New issue" for roles that can create |
 | Issue Details | real | All issue fields, supplier, assignee, audit info, a **Workflow** card (allowed status buttons, engineer picker) shown only when the backend says the user may use it, Edit button, links to later-phase report screens |

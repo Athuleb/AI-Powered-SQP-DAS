@@ -5,6 +5,7 @@ This module only knows about cryptography. Who is allowed to do what lives in
 `app/api/deps.py`.
 """
 
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
@@ -24,6 +25,15 @@ class TokenError(Exception):
 
 class TokenExpiredError(TokenError):
     """The token was valid but has expired."""
+
+
+def constant_time_equals(provided: str, expected: str) -> bool:
+    """Compare two strings without leaking the expected value through timing."""
+    provided_bytes = provided.encode("utf-8")
+    expected_bytes = expected.encode("utf-8")
+    if len(provided_bytes) != len(expected_bytes):
+        return False
+    return secrets.compare_digest(provided_bytes, expected_bytes)
 
 
 def validate_password_strength(password: str) -> str:

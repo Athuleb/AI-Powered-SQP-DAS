@@ -35,13 +35,21 @@ class QualityIssue(TimestampMixin, Base):
     reported_date: Mapped[date] = mapped_column(Date)
     due_date: Mapped[date | None] = mapped_column(Date)
 
-    assigned_engineer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
-    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    assigned_engineer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_quality_issues_assigned_engineer_id_users"),
+        index=True,
+    )
+    # Nullable so a development reset can remove a demo user without deleting the issue.
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_quality_issues_created_by_id_users")
+    )
+    updated_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_quality_issues_updated_by_id_users")
+    )
 
     supplier: Mapped["Supplier"] = relationship(back_populates="issues")  # noqa: F821
     assigned_engineer: Mapped["User | None"] = relationship(foreign_keys=[assigned_engineer_id])  # noqa: F821
-    created_by: Mapped["User"] = relationship(foreign_keys=[created_by_id])  # noqa: F821
+    created_by: Mapped["User | None"] = relationship(foreign_keys=[created_by_id])  # noqa: F821
     updated_by: Mapped["User | None"] = relationship(foreign_keys=[updated_by_id])  # noqa: F821
 
     # Flattened names for API responses (avoids nested objects and circular serialisation).
@@ -54,8 +62,8 @@ class QualityIssue(TimestampMixin, Base):
         return self.assigned_engineer.full_name if self.assigned_engineer else None
 
     @property
-    def created_by_name(self) -> str:
-        return self.created_by.full_name
+    def created_by_name(self) -> str | None:
+        return self.created_by.full_name if self.created_by else None
 
     @property
     def updated_by_name(self) -> str | None:

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.database.connection import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import LoginRequest, RegisterRequest, RegistrationOptionsOut, TokenResponse
 from app.schemas.user import UserOut
 from app.services import auth_service
 
@@ -17,19 +17,34 @@ ERROR_RESPONSES = {
 }
 
 
+@router.get(
+    "/registration-options",
+    response_model=RegistrationOptionsOut,
+    summary="Roles and suppliers available for public registration",
+    description=(
+        "Does not return the prototype verification code. Admin is never listed. "
+        "Quality Manager is listed only when public manager registration is enabled."
+    ),
+)
+def registration_options(db: Session = Depends(get_db)) -> RegistrationOptionsOut:
+    return auth_service.registration_options(db)
+
+
 @router.post(
     "/register",
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new account",
     description=(
-        "Self-registration always creates a **SUPPLIER_USER with no supplier link**, which can "
-        "see no business data until an administrator links or re-roles the account. Requesting "
-        "any other role returns 403."
+        "Creates a Quality Engineer, or a Supplier User linked to an active supplier. "
+        "Quality Manager is accepted only when public manager registration is enabled. "
+        "Admin is always rejected. The prototype verification code is checked on the server."
     ),
     responses={
-        403: {"description": "Privileged role requested, or registration disabled"},
+        400: {"description": "Supplier is missing, unknown, or not open for registration"},
+        403: {"description": "Role not allowed, or registration disabled"},
         409: {"description": "E-mail already registered"},
+        422: {"description": "Invalid fields or prototype verification code"},
     },
 )
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> User:

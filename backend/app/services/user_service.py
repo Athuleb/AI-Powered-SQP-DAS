@@ -97,8 +97,8 @@ def update_user(db: Session, user_id: int, data: UserUpdate, actor: User) -> Use
         if new_role != Role.SUPPLIER_USER and "supplier_id" not in changes:
             changes["supplier_id"] = None
     if "role" in changes or "supplier_id" in changes:
-        # Not checked for unrelated edits: a self-registered supplier user is
-        # legitimately unlinked until an admin links them.
+        # Not checked for unrelated edits: an older unlinked supplier user can
+        # still have a phone or name change before an admin links them.
         try:
             _check_supplier_link(new_role, changes.get("supplier_id", user.supplier_id))
         except ValueError as exc:

@@ -80,8 +80,9 @@ automatically, and the application never calls `create_all` at runtime.
 
 ```bash
 cd backend
-python -m app.seed --reset    # wipes users, suppliers and issues, then reloads the sample data
+python -m app.reset_demo_users --confirm   # deletes only the old demo login accounts
 ```
 
-This refuses to run when `ENVIRONMENT=production`. To start from nothing:
+Suppliers, quality issues and documents stay. The command refuses to run when `ENVIRONMENT=production`.
+`python -m app.seed --reset` no longer wipes tables. To start from nothing:
 `dropdb supplier_quality_ai && ./database/setup.sh && (cd backend && alembic upgrade head)`.

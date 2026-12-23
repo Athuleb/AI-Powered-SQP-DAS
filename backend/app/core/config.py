@@ -8,6 +8,10 @@ SECRET_KEY_PLACEHOLDER_PREFIX = "replace_with"
 SUPPORTED_JWT_ALGORITHMS = {"HS256", "HS384", "HS512"}
 SUPPORTED_STORAGE_PROVIDERS = {"local"}  # "s3" / "minio" plug in via app/services/storage/factory.py
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+# College-prototype default. Replace this before any real deployment; production
+# registration is refused while this exact value is still configured.
+DEFAULT_PROTOTYPE_VERIFICATION_CODE = "34567"
+PROTOTYPE_VERIFICATION_NOTICE = "Prototype verification only — no email or SMS is sent."
 
 
 class Settings(BaseSettings):
@@ -35,9 +39,16 @@ class Settings(BaseSettings):
     BCRYPT_ROUNDS: int = 12
 
     # --- Registration ------------------------------------------------------
-    # Public self-registration always creates a no-access SUPPLIER_USER that an
-    # admin must activate/link. Set to false to disable the endpoint entirely.
+    # Set to false to disable POST /api/auth/register entirely.
     ALLOW_PUBLIC_REGISTRATION: bool = True
+    # Quality Manager self-registration stays off unless the project owner turns
+    # this on in development. Admin registration is never public.
+    ALLOW_PUBLIC_MANAGER_REGISTRATION: bool = False
+    # Fixed prototype code checked only on the server. Not an email or SMS OTP.
+    PROTOTYPE_VERIFICATION_CODE: str = DEFAULT_PROTOTYPE_VERIFICATION_CODE
+    # Required by `python -m app.bootstrap_admin`. Empty disables that command.
+    # Development only; the command refuses to run when ENVIRONMENT=production.
+    INITIAL_ADMIN_SECRET: str = ""
 
     CORS_ORIGINS: str = ""
 
@@ -73,7 +84,8 @@ class Settings(BaseSettings):
     # Uncompressed size cap for .xlsx / .docx archives (zip-bomb protection).
     MAX_ARCHIVE_UNCOMPRESSED_MB: int = 250
 
-    # Password given to demo accounts by `python -m app.seed` (development only).
+    # Retained so older .env files still load. The seed command no longer creates
+    # demo user accounts; `python -m app.reset_demo_users --confirm` deletes them.
     SEED_USER_PASSWORD: str = "ChangeMe@123"
 
     @field_validator("DATABASE_URL")
@@ -105,6 +117,14 @@ class Settings(BaseSettings):
     def expiry_is_positive(cls, value: int) -> int:
         if value < 1:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be at least 1")
+        return value
+
+    @field_validator("PROTOTYPE_VERIFICATION_CODE")
+    @classmethod
+    def verification_code_is_set(cls, value: str) -> str:
+        value = value.strip()
+        if not 4 <= len(value) <= 32:
+            raise ValueError("PROTOTYPE_VERIFICATION_CODE must be 4 to 32 characters.")
         return value
 
     @field_validator("BCRYPT_ROUNDS")
