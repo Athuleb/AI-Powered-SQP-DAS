@@ -29,9 +29,10 @@ See the root README for the first administrator and for removing old demo logins
 | `EXPO_PUBLIC_API_URL`  | auto-detect | Backend base URL **without** `/api`, e.g. `http://192.168.1.20:8000` |
 | `EXPO_PUBLIC_API_PORT` | `8000`      | Port used by auto-detection                                          |
 
-Auto-detection order: `EXPO_PUBLIC_API_URL` → Expo dev-server host (physical device on the same Wi-Fi) →
-`10.0.2.2` (Android emulator) → `localhost` (iOS simulator). For a phone, start the backend with
-`uvicorn app.main:app --host 0.0.0.0` so it is reachable over the network.
+Local URL order: `EXPO_PUBLIC_API_URL` → Expo dev-server host (physical device on the same Wi-Fi) →
+`10.0.2.2` (Android emulator) → `localhost` (iOS simulator). The app then checks `GET /api/health` on
+that local URL first and falls back to `https://ai-powered-sqp-das.onrender.com` when local is unavailable.
+For a phone, start the backend with `uvicorn app.main:app --host 0.0.0.0` so it is reachable over the network.
 
 `EXPO_PUBLIC_*` values are compiled into the app bundle and are visible to anyone who has the app, so never put
 secrets in them. The app has no secrets: the JWT secret lives only on the server.

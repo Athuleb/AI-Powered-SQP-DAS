@@ -71,12 +71,14 @@ async def reject_oversized_uploads(request: Request, call_next):
     return await call_next(request)
 
 
-if settings.cors_origins_list:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins_list,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# Always on: Expo Web is a browser origin and must be allowed to read API responses.
+# Native Android requests are unchanged. LAN Expo Web pages use port 8081.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[0-1])(?:\.\d{1,3}){2}):8081",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(api_router, prefix=settings.API_PREFIX)

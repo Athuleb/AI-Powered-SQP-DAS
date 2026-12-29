@@ -160,7 +160,7 @@ export default function SettingsScreen() {
         <InfoRow label="App" value={config.appName} />
         <InfoRow label="Version" value={config.appVersion} />
         <InfoRow label="Release" value="Phase 2 — Authentication & Core Management" />
-        <InfoRow label="API URL" value={config.apiBaseUrl} last />
+        <InfoRow label="API URL" value={backend.kind === 'none' ? '—' : backend.baseUrl} last />
       </AppCard>
       <BackendStatus monitor={backend} style={styles.backend} />
 

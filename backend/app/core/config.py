@@ -168,7 +168,15 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        # Expo Web runs in the browser, usually at http://localhost:8081.
+        # Native Android does not use CORS. These origins are always allowed so
+        # a stopped local API can fall back to this server from Expo Web.
+        origins: list[str] = []
+        configured = [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        for origin in (*configured, "http://localhost:8081", "http://127.0.0.1:8081"):
+            if origin not in origins:
+                origins.append(origin)
+        return origins
 
 
 @lru_cache

@@ -1,8 +1,5 @@
-import { useCallback, useEffect } from 'react';
-
-import { config } from '../constants/config';
-import { checkHealth } from '../services/api';
-import { useAsync } from './useAsync';
+import { BACKEND_KIND, CONNECTION_STATUS } from '../services/backendConnection';
+import { useBackend } from '../context/BackendContext';
 
 export const BACKEND_STATUS = {
   CHECKING: 'checking',
@@ -11,24 +8,35 @@ export const BACKEND_STATUS = {
   DISCONNECTED: 'disconnected',
 };
 
-/** Polls GET /api/health and reports API + database connectivity. */
+export const BACKEND_LABEL = {
+  [BACKEND_KIND.LOCAL]: 'LOCAL SERVER',
+  [BACKEND_KIND.CLOUD]: 'CLOUD SERVER',
+  [BACKEND_KIND.NONE]: 'SERVER DISCONNECTED',
+};
+
+/** Shared local / cloud connection state. One monitor serves the whole app. */
 export function useBackendStatus() {
-  const { data, error, loading, reload } = useAsync(checkHealth);
-
-  // Background polling is silent so the indicator does not flicker.
-  useEffect(() => {
-    const timer = setInterval(() => reload({ silent: true }), config.healthCheckIntervalMs);
-    return () => clearInterval(timer);
-  }, [reload]);
-
-  // Manual re-check (tap on the indicator, pull-to-refresh) shows "Checking…".
-  const check = useCallback(() => reload(), [reload]);
+  const backend = useBackend();
 
   let status = BACKEND_STATUS.CHECKING;
-  if (error) status = BACKEND_STATUS.DISCONNECTED;
-  else if (!loading && data) {
-    status = data.status === 'ok' ? BACKEND_STATUS.CONNECTED : BACKEND_STATUS.DEGRADED;
-  }
+  if (backend.status === CONNECTION_STATUS.DISCONNECTED) status = BACKEND_STATUS.DISCONNECTED;
+  else if (backend.status === CONNECTION_STATUS.CONNECTED) status = BACKEND_STATUS.CONNECTED;
+  else if (backend.status === CONNECTION_STATUS.DEGRADED) status = BACKEND_STATUS.DEGRADED;
+  else if (backend.checking) status = BACKEND_STATUS.CHECKING;
 
-  return { status, health: error ? null : data, check };
+  const label =
+    backend.kind === BACKEND_KIND.NONE && backend.status === CONNECTION_STATUS.CHECKING
+      ? 'Checking…'
+      : (BACKEND_LABEL[backend.kind] ?? BACKEND_LABEL[BACKEND_KIND.NONE]);
+
+  return {
+    status,
+    health: backend.health,
+    check: backend.retry,
+    kind: backend.kind,
+    label,
+    baseUrl: backend.baseUrl,
+    lastSuccessAt: backend.lastSuccessAt,
+    checking: backend.checking,
+  };
 }

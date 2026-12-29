@@ -209,6 +209,7 @@ export default function DashboardScreen({ navigation }) {
               .join(' · ')}
           </AppText>
         </View>
+        <BackendStatus variant="header" light />
         <Pressable
           onPress={() => navigation.navigate(ROUTES.NOTIFICATIONS)}
           style={styles.bell}

@@ -1,6 +1,12 @@
 import axios from 'axios';
 
 import { config } from '../constants/config';
+import {
+  BACKEND_KIND,
+  detectBackend,
+  getBackendSnapshot,
+  getSelectedBaseUrl,
+} from './backendConnection';
 
 export const CONNECTION_ERROR_MESSAGE =
   'Unable to connect to server. Please check your network connection.';
@@ -97,6 +103,14 @@ function toApiError(error) {
   }
 }
 
+function selectedApiBaseUrl() {
+  return `${getSelectedBaseUrl()}${config.apiPrefix}`;
+}
+
+function isSafeRetryMethod(method) {
+  return String(method || 'get').toLowerCase() === 'get';
+}
+
 // --- session wiring ---------------------------------------------------------------
 // The token is kept in memory for requests (reading the keystore per request
 // would be slow); tokenStorage persists it. AuthContext owns both.
@@ -116,12 +130,13 @@ export function setUnauthorizedHandler(handler) {
 // Centralised client; every request carries the Bearer token when signed in.
 // eslint-disable-next-line import/no-named-as-default-member -- axios is a default-export-only factory in RN
 export const apiClient = axios.create({
-  baseURL: `${config.apiBaseUrl}${config.apiPrefix}`,
+  baseURL: `${config.localApiBaseUrl}${config.apiPrefix}`,
   timeout: config.apiTimeoutMs,
   headers: { Accept: 'application/json' },
 });
 
 apiClient.interceptors.request.use((request) => {
+  request.baseURL = selectedApiBaseUrl();
   if (authToken) {
     request.headers.Authorization = `Bearer ${authToken}`;
     request.sentToken = authToken;
@@ -131,12 +146,32 @@ apiClient.interceptors.request.use((request) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const apiError = toApiError(error);
+    const request = error.config;
+
+    // Connection failures trigger a backend re-check. GET may retry once after a
+    // switch; POST / PUT / PATCH / DELETE are never replayed automatically.
+    if (apiError.isConnectionError && request && !request.skipBackendFailover) {
+      const previousKind = getBackendSnapshot().kind;
+      await detectBackend();
+      const next = getBackendSnapshot();
+      if (
+        isSafeRetryMethod(request.method) &&
+        !request.backendRetried &&
+        next.kind !== BACKEND_KIND.NONE &&
+        next.kind !== previousKind
+      ) {
+        request.backendRetried = true;
+        request.baseURL = selectedApiBaseUrl();
+        return apiClient.request(request);
+      }
+    }
+
     // A 401 on a request that carried the *current* token means the session is
     // over (expired, user deactivated). Requests that carried an older token
     // (e.g. in flight during logout) and the login call itself are ignored.
-    const sentToken = error.config?.sentToken;
+    const sentToken = request?.sentToken;
     if (apiError.type === ERROR_TYPES.UNAUTHORIZED && sentToken && sentToken === authToken) {
       authToken = null;
       unauthorizedHandler?.();

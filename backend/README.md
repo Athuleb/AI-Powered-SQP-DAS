@@ -37,7 +37,7 @@ The PostgreSQL database must exist first: run `../database/setup.sh`.
 | `PROTOTYPE_VERIFICATION_CODE` | `34567` | Fixed prototype code checked only on the server. Replace before a real deployment. |
 | `INITIAL_ADMIN_SECRET` | empty | Required by `python -m app.bootstrap_admin`. |
 | `SEED_USER_PASSWORD` | `ChangeMe@123` | No longer used to create accounts. |
-| `CORS_ORIGINS` | empty | Comma-separated origins for browser clients. Native apps do not need CORS. |
+| `CORS_ORIGINS` | empty | Comma-separated browser origins. Expo Web at `http://localhost:8081` and private LAN pages on port 8081 are also allowed. Native apps do not need CORS. |
 | `APP_NAME` / `APP_VERSION` | see `.env.example` | Shown in `/docs` and `/api/health` |
 | `DEBUG` | `false` | Verbose **server-side** logging only. It never changes what clients see. |
 
